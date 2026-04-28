@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FX.AI v1.6 - تحليل فوركس مُحسَّن مع سجل التحليلات</title>
+
+    <!-- [إضافة PWA] تعريف التطبيق ولون الشريط -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f0c040">
+
+    <style>
+        :root {
+            --bg: #0d1117;
+            --card: #161b22;
+            --border: #30363d;
+            --text: #c9d1d9;
+            --text-secondary: #8b949e;
+            --gold: #f0c040;
+            --green: #00e676;
+            --red: #ff5252;
+            --blue: #58a6ff;
+            --accent: #1f6feb;
+            --glow-green: rgba(0, 230, 118, 0.25);
+            --glow-red: rgba(255, 82, 82, 0.25);
+            --glow-gold: rgba(240, 192, 64, 0.3);
+            --radius: 16px;
+            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Cairo', 'Tajawal', 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background-image:
+                radial-gradient(ellipse at 20% 20%, rgba(240, 192, 64, 0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 80%, rgba(31, 111, 235, 0.05) 0%, transparent 60%),
+                radial-gradient(ellipse at 50% 50%, rgba(139, 148, 158, 0.02) 0%, transparent 80%);
+            background-attachment: fixed;
+        }
+        .app-container { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 16px; }
+        .header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 4px 0; }
+        .logo-area { display: flex; align-items: center; gap: 10px; }
+        .logo-icon {
+            width: 42px; height: 42px; border-radius: 12px;
+            background: linear-gradient(135deg, #f0c040, #d4941a);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: bold; color: #0d1117;
+            box-shadow: 0 0 20px var(--glow-gold); flex-shrink: 0;
+        }
+        .logo-text { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.3px; color: #fff; }
+        .logo-sub { font-size: 0.7rem; color: var(--text-secondary); letter-spacing: 1px; text-transform: uppercase; }
+        .badge {
+            background: var(--card); border: 1px solid var(--border); padding: 6px 12px;
+            border-radius: 20px; font-size: 0.7rem; color: var(--text-secondary);
+            letter-spacing: 0.5px; white-space: nowrap; display: flex; align-items: center; gap: 6px;
+        }
+        .badge .dot {
+            width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.7); }
+            50% { box-shadow: 0 0 0 10px rgba(0, 230, 118, 0); }
+        }
+        .symbol-selector {
+            background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+            gap: 10px; flex-wrap: wrap;
+        }
+        .symbol-selector label { font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; }
+        .symbol-selector select {
+            flex: 1; min-width: 150px; background: #0d1117; border: 1px solid var(--border);
+            color: #fff; padding: 8px 12px; border-radius: 10px; font-family: inherit;
+            font-size: 0.9rem; outline: none;
+        }
+        .card {
+            background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 18px 16px; transition: var(--transition); position: relative; overflow: hidden;
+        }
+        .card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(240, 192, 64, 0.4), transparent);
+            opacity: 0; transition: opacity var(--transition);
+        }
+        .card:hover::before { opacity: 1; }
+        .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 6px; }
+        .card-title { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; }
+        .card-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.5px; }
+        .card-sub { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
+        .price-card {
+            background: linear-gradient(145deg, #1a1f2b 0%, #0d1117 100%);
+            border: 2px solid var(--border); text-align: center; padding: 24px 16px;
+        }
+        .price-symbol { font-size: 0.8rem; color: var(--gold); letter-spacing: 2px; font-weight: 600; margin-bottom: 6px; }
+        .price-value { font-size: 2.6rem; font-weight: 800; letter-spacing: -1px; color: #fff; line-height: 1; }
+        .price-change {
+            display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem;
+            font-weight: 600; margin-top: 6px; padding: 4px 10px; border-radius: 14px;
+        }
+        .price-change.up { background: rgba(0, 230, 118, 0.12); color: var(--green); }
+        .price-change.down { background: rgba(255, 82, 82, 0.12); color: var(--red); }
+        .indicators-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        .indicator-box {
+            flex: 1 1 100px; min-width: 90px; background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 14px 12px; text-align: center; transition: var(--transition);
+        }
+        .indicator-label { font-size: 0.68rem; color: var(--text-secondary); letter-spacing: 1px; margin-bottom: 6px; text-transform: uppercase; }
+        .indicator-value { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.3px; }
+        .indicator-value.rsi-oversold { color: var(--green); }
+        .indicator-value.rsi-overbought { color: var(--red); }
+        .indicator-value.rsi-neutral { color: var(--text); }
+        .indicator-value.ema-bullish { color: var(--green); }
+        .indicator-value.ema-bearish { color: var(--red); }
+
+        .range-bar-container { margin-top: 10px; position: relative; }
+        .range-labels { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-secondary); margin-bottom: 4px; }
+        .range-track {
+            height: 6px; background: #1c2333; border-radius: 3px; position: relative; overflow: visible;
+        }
+        .range-fill {
+            position: absolute; right: 0; height: 100%; border-radius: 3px;
+            background: linear-gradient(to left, var(--red), var(--gold), var(--green));
+            transition: width 0.6s ease;
+        }
+        .range-dot {
+            position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
+            background: #fff; border: 3px solid var(--gold); transform: translate(50%, -50%);
+            box-shadow: 0 0 12px var(--glow-gold); transition: right 0.6s ease; z-index: 2;
+        }
+
+        .confidence-section { text-align: center; }
+        .confidence-ring { position: relative; width: 100px; height: 100px; margin: 0 auto 10px; }
+        .confidence-ring svg { transform: rotate(-90deg); }
+        .confidence-ring .bg-circle { fill: none; stroke: #1c2333; stroke-width: 8; }
+        .confidence-ring .fg-circle {
+            fill: none; stroke-width: 8; stroke-linecap: round;
+            transition: stroke-dashoffset 0.8s ease, stroke 0.5s ease;
+        }
+        .confidence-number {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 1.8rem; font-weight: 800; letter-spacing: -1px;
+        }
+        .confidence-label { font-size: 0.75rem; color: var(--text-secondary); letter-spacing: 1px; }
+        .recommendation-box {
+            text-align: center; padding: 20px; border-radius: var(--radius);
+            font-weight: 700; font-size: 1.1rem; letter-spacing: 0.5px; transition: all var(--transition);
+        }
+        .recommendation-box.buy { background: rgba(0, 230, 118, 0.08); border: 2px solid rgba(0, 230, 118, 0.35); color: var(--green); box-shadow: 0 0 30px rgba(0, 230, 118, 0.12); }
+        .recommendation-box.sell { background: rgba(255, 82, 82, 0.08); border: 2px solid rgba(255, 82, 82, 0.35); color: var(--red); box-shadow: 0 0 30px rgba(255, 82, 82, 0.12); }
+        .recommendation-box.neutral { background: rgba(139, 148, 158, 0.06); border: 2px solid rgba(139, 148, 158, 0.3); color: var(--text-secondary); }
+        .rec-details { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 0.78rem; }
+        .rec-detail { text-align: center; min-width: 60px; }
+        .rec-detail span { display: block; font-weight: 700; font-size: 1rem; color: #fff; margin-top: 2px; }
+        .btn-primary {
+            width: 100%; padding: 14px; border-radius: var(--radius); border: 1px solid var(--accent);
+            background: var(--accent); color: #fff; font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; letter-spacing: 0.5px; transition: var(--transition);
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-primary:hover { background: #388bfd; box-shadow: 0 4px 20px rgba(31, 111, 235, 0.35); transform: translateY(-2px); }
+        .btn-primary:active { transform: scale(0.97); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+        .btn-spinner {
+            width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .status-msg { text-align: center; font-size: 0.8rem; padding: 10px; border-radius: 10px; transition: all var(--transition); line-height: 1.5; }
+        .status-msg.error { background: rgba(255,82,82,0.08); color: var(--red); border: 1px solid rgba(255,82,82,0.25); }
+        .status-msg.info { background: rgba(88,166,255,0.06); color: var(--blue); border: 1px solid rgba(88,166,255,0.2); }
+        .status-msg.success { background: rgba(0,230,118,0.06); color: var(--green); border: 1px solid rgba(0,230,118,0.2); }
+        .reason-text {
+            font-size: 0.82rem; color: var(--text); line-height: 1.7; padding: 12px 14px;
+            background: rgba(255,255,255,0.015); border-radius: 10px; margin-top: 8px;
+            border-right: 3px solid var(--gold); text-align: justify;
+        }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100;
+        }
+        .modal-content {
+            background: var(--card); padding: 24px; border-radius: var(--radius);
+            max-width: 400px; width: 90%; border: 1px solid var(--border); position: relative;
+        }
+        .modal-close {
+            position: absolute; top: 8px; left: 12px; background: none; border: none;
+            color: var(--text-secondary); font-size: 1.5rem; cursor: pointer; line-height: 1;
+        }
+        .modal-content input {
+            width: 100%; padding: 10px; margin: 8px 0 16px; background: #0d1117;
+            border: 1px solid var(--border); color: #fff; border-radius: 8px; font-family: monospace;
+        }
+        .modal-content button { width: 100%; }
+        .hidden { display: none !important; }
+        .auto-refresh {
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            font-size: 0.7rem; color: var(--text-secondary); margin-top: 10px;
+        }
+        .auto-refresh button {
+            background: none; border: 1px solid var(--border); color: var(--text-secondary);
+            padding: 4px 12px; border-radius: 14px; cursor: pointer; font-family: inherit; font-size: 0.7rem;
+        }
+        .auto-refresh button:hover { background: var(--card); }
+
+        .history-card { margin-top: 8px; }
+        .history-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        .history-list {
+            list-style: none; max-height: 200px; overflow-y: auto;
+            font-size: 0.75rem;
+        }
+        .history-list li {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 4px; border-bottom: 1px solid var(--border);
+            gap: 6px; flex-wrap: wrap;
+        }
+        .history-list li:last-child { border-bottom: none; }
+        .history-rec {
+            display: inline-block; padding: 2px 8px; border-radius: 10px;
+            font-weight: 600; font-size: 0.7rem;
+        }
+        .history-rec.buy { background: rgba(0,230,118,0.15); color: var(--green); }
+        .history-rec.sell { background: rgba(255,82,82,0.15); color: var(--red); }
+        .history-rec.neutral { background: rgba(139,148,158,0.15); color: var(--text-secondary); }
+        .clear-history-btn {
+            background: none; border: 1px solid var(--border); color: var(--text-secondary);
+            padding: 2px 8px; border-radius: 10px; font-size: 0.65rem; cursor: pointer;
+        }
+        .clear-history-btn:hover { background: var(--card); }
+
+        /* أزرار إضافية */
+        .extra-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .btn-secondary {
+            flex: 1;
+            padding: 10px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            background: var(--card);
+            color: var(--text);
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            text-align: center;
+        }
+        .btn-secondary:hover {
+            background: #1f2633;
+            border-color: var(--gold);
+        }
+
+        @media (max-width: 400px) {
+            .price-value { font-size: 2rem; }
+            .indicator-box { flex: 1 1 70px; min-width: 65px; padding: 10px 6px; }
+            .indicator-value { font-size: 1rem; }
+            .card { padding: 14px 10px; }
+            .logo-text { font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="apiKeyModal" class="modal-overlay">
+    <div class="modal-content">
+        <button class="modal-close" id="closeModalBtn">&times;</button>
+        <h3 style="margin-bottom:12px;">أدخل مفاتيح API</h3>
+        <label>Twelve Data API Key</label>
+        <input type="text" id="twelveKeyInput" placeholder="مفتاح Twelve Data" />
+        <label>Groq API Key</label>
+        <input type="text" id="groqKeyInput" placeholder="مفتاح Groq" />
+        <label style="margin-top:10px;">رابط وكيل CORS مخصص (اختياري)</label>
+        <input type="text" id="customProxyInput" placeholder="مثلاً: https://myproxy.com/?url=" />
+        <button class="btn-primary" id="saveKeysBtn">حفظ المفاتيح</button>
+        <p style="font-size:0.7rem; margin-top:8px; color:var(--text-secondary);">⚠️ تحذير: المفاتيح ستُرسل من متصفحك مباشرة. للاستخدام الشخصي فقط على جهاز موثوق.</p>
+    </div>
+</div>
+
+<div class="app-container" id="appContainer">
+    <div class="header">
+        <div class="logo-area">
+            <div class="logo-icon">FX</div>
+            <div>
+                <div class="logo-text">FX.AI</div>
+                <div class="logo-sub">v1.6 · مُصلَّح + سجل</div>
+            </div>
+        </div>
+        <div class="badge">
+            <span class="dot"></span>
+            <span id="dataAgeLabel">جاري التحميل...</span>
+        </div>
+    </div>
+    <div class="symbol-selector">
+        <label for="symbolSelect">السوق:</label>
+        <select id="symbolSelect">
+            <option value="XAU/USD" selected>XAU/USD (ذهب/دولار)</option>
+            <option value="EUR/USD">EUR/USD (يورو/دولار)</option>
+            <option value="GBP/USD">GBP/USD (إسترليني/دولار)</option>
+            <option value="USD/JPY">USD/JPY (دولار/ين)</option>
+            <option value="AUD/USD">AUD/USD (دولار أسترالي/دولار)</option>
+            <option value="USD/CAD">USD/CAD (دولار/كندي)</option>
+            <option value="USD/CHF">USD/CHF (دولار/فرنك)</option>
+            <option value="NZD/USD">NZD/USD (دولار نيوزيلندي/دولار)</option>
+            <option value="EUR/GBP">EUR/GBP (يورو/إسترليني)</option>
+            <option value="GBP/JPY">GBP/JPY (إسترليني/ين)</option>
+        </select>
+    </div>
+    <div class="card price-card" id="priceCard">
+        <div class="price-symbol" id="priceSymbolLabel">XAU/USD · ذهب / دولار</div>
+        <div class="price-value" id="currentPrice">--</div>
+        <div id="priceChangeContainer"></div>
+        <div class="card-sub" id="priceTimestamp"></div>
+    </div>
+    <div class="indicators-row">
+        <div class="indicator-box" id="rsiBox">
+            <div class="indicator-label">RSI (14)</div>
+            <div class="indicator-value" id="rsiValue">--</div>
+        </div>
+        <div class="indicator-box" id="ema20Box">
+            <div class="indicator-label">EMA 20</div>
+            <div class="indicator-value" id="ema20Value">--</div>
+        </div>
+        <div class="indicator-box" id="ema50Box">
+            <div class="indicator-label">EMA 50</div>
+            <div class="indicator-value" id="ema50Value">--</div>
+        </div>
+    </div>
+    <div class="card" id="rangeCard">
+        <div class="card-header"><span class="card-title">نطاق 24 ساعة</span></div>
+        <div class="range-labels">
+            <span class="low" id="low24Label">--</span>
+            <span class="high" id="high24Label">--</span>
+        </div>
+        <div class="range-bar-container">
+            <div class="range-track">
+                <div class="range-fill" id="rangeFill" style="width:50%; right:0;"></div>
+                <div class="range-dot" id="rangeDot" style="right:50%;"></div>
+            </div>
+        </div>
+        <div class="card-sub" style="text-align:center;margin-top:8px;" id="rangeSubtext"></div>
+    </div>
+    <div class="card confidence-section" id="confidenceCard">
+        <div class="card-title" style="text-align:center;">عداد قوة الثقة</div>
+        <div class="confidence-ring">
+            <svg width="100" height="100" viewBox="0 0 100 100">
+                <circle class="bg-circle" cx="50" cy="50" r="42"/>
+                <circle class="fg-circle" id="confCircle" cx="50" cy="50" r="42" stroke="#8b949e" stroke-dasharray="263.89" stroke-dashoffset="263.89"/>
+            </svg>
+            <div class="confidence-number" id="confNumber">0%</div>
+        </div>
+        <div class="confidence-label" id="confLabel">في انتظار التحليل</div>
+    </div>
+    <div class="recommendation-box neutral" id="recBox">
+        <div id="recText">اضغط على الزر لبدء التحليل</div>
+        <div class="rec-details" id="recDetails" style="display:none;">
+            <div class="rec-detail">سعر الدخول<span id="recEntry">--</span></div>
+            <div class="rec-detail">وقف الخسارة<span id="recSL">--</span></div>
+            <div class="rec-detail">جني الأرباح<span id="recTP">--</span></div>
+        </div>
+    </div>
+    <div class="reason-text" id="reasonText" style="display:none;"></div>
+    <div class="status-msg info" id="statusMsg">أدخل المفاتيح ثم اضغط زر التحليل.</div>
+    <button class="btn-primary" id="analyzeBtn">
+        <span id="btnIcon">⚡</span>
+        <span id="btnText">تشغيل التحليل الشامل</span>
+    </button>
+    <div class="auto-refresh" id="autoRefreshContainer" style="display:none;">
+        <span id="countdownLabel">التحديث التلقائي بعد: --</span>
+        <button id="toggleAutoBtn">إيقاف</button>
+    </div>
+
+    <!-- قسم سجل التحليلات -->
+    <div class="card history-card">
+        <div class="history-header">
+            <span class="card-title" style="margin-bottom:0;">📋 سجل التحليلات</span>
+            <button class="clear-history-btn" id="clearHistoryBtn">مسح السجل</button>
+        </div>
+        <ul class="history-list" id="historyList">
+            <li style="justify-content:center; color:var(--text-secondary);">لا توجد تحليلات سابقة</li>
+        </ul>
+    </div>
+
+    <!-- زرين إضافيين (مضافين بناءً على طلبك) -->
+    <div class="extra-buttons">
+        <button class="btn-secondary" onclick="runFullAnalysis()">تشغيل التحليل (يدوي)</button>
+        <button class="btn-secondary" onclick="resetUI()">إعادة تعيين الواجهة</button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ==================== DOM ====================
+        const els = {};
+        const getEl = (id) => { if (!els[id]) els[id] = document.getElementById(id); return els[id]; };
+
+        // ==================== Storage ====================
+        const storageAvailable = (() => {
+            try { const t = '__t__'; sessionStorage.setItem(t, t); sessionStorage.removeItem(t); return true; }
+            catch(e) { return false; }
+        })();
+
+        // ==================== API Keys ====================
+        let TWELVE_DATA_KEY = '', GROQ_API_KEY = '', CUSTOM_PROXY = '';
+
+        function loadKeys() {
+            if (storageAvailable) {
+                TWELVE_DATA_KEY = sessionStorage.getItem('twelve_data_key') || '';
+                GROQ_API_KEY = sessionStorage.getItem('groq_api_key') || '';
+                CUSTOM_PROXY = sessionStorage.getItem('custom_proxy') || '';
+                getEl('twelveKeyInput').value = TWELVE_DATA_KEY;
+                getEl('groqKeyInput').value = GROQ_API_KEY;
+                getEl('customProxyInput').value = CUSTOM_PROXY;
+            }
+            if (!TWELVE_DATA_KEY || !GROQ_API_KEY) {
+                getEl('apiKeyModal').classList.remove('hidden');
+            } else {
+                getEl('apiKeyModal').classList.add('hidden');
+                updateStatusMessage('info', 'المفاتيح محفوظة. جاهز للتحليل.');
+            }
+        }
+
+        function saveKeys() {
+            const t = getEl('twelveKeyInput').value.trim();
+            const g = getEl('groqKeyInput').value.trim();
+            const p = getEl('customProxyInput').value.trim();
+            if (t && g) {
+                TWELVE_DATA_KEY = t; GROQ_API_KEY = g; CUSTOM_PROXY = p;
+                if (storageAvailable) {
+                    sessionStorage.setItem('twelve_data_key', t);
+                    sessionStorage.setItem('groq_api_key', g);
+                    sessionStorage.setItem('custom_proxy', p);
+                }
+                getEl('apiKeyModal').classList.add('hidden');
+                updateStatusMessage('info', 'تم حفظ المفاتيح. اضغط على الزر للتحليل.');
+            } else {
+                alert('الرجاء إدخال كلا المفتاحين.');
+            }
+        }
+
+        getEl('saveKeysBtn').addEventListener('click', saveKeys);
+        getEl('closeModalBtn').addEventListener('click', () => {
+            getEl('apiKeyModal').classList.add('hidden');
+        });
+        getEl('apiKeyModal').addEventListener('click', (e) => {
+            if (e.target === getEl('apiKeyModal')) getEl('apiKeyModal').classList.add('hidden');
+        });
+
+        loadKeys();
+
+        // ==================== Config ====================
+        const GROQ_MODEL = 'llama-3.3-70b-versatile';
+        const INTERVAL = '1h';
+        const CANDLE_COUNT = 75;
+        const RSI_PERIOD = 14;
+        const EMA_FAST = 20;
+        const EMA_SLOW = 50;
+        const ATR_PERIOD = 14;
+        const HOURS_24 = 24;
+        const AUTO_REFRESH_MINUTES = 15;
+        let autoRefreshInterval = null;
+        let autoRefreshEnabled = true;
+        let refreshCountdownRunning = false;
+
+        let state = {
+            symbol: 'XAU/USD',
+            candles: [],
+            currentPrice: null, rsi: null, ema20: null, ema50: null, atr: null,
+            highest24h: null, lowest24h: null, priceChange24h: null, firstClose24h: null,
+            analysis: null, isLoading: false, lastUpdateTime: null,
+            dataSource: 'pending', aiSuccess: false,
+        };
+
+        // ==================== Utils ====================
+        function safeSetText(id, text) { const el = getEl(id); if (el) el.textContent = text; }
+        function safeSetHTML(id, html) { const el = getEl(id); if (el) el.innerHTML = html; }
+        function safeSetStyle(id, prop, val) { const el = getEl(id); if (el) el.style[prop] = val; }
+        function safeShow(id) { const el = getEl(id); if (el) el.style.display = ''; }
+        function safeHide(id) { const el = getEl(id); if (el) el.style.display = 'none'; }
+
+        function getDecimals(symbol) {
+            if (symbol.toUpperCase().includes('JPY')) return 3;
+            if (symbol === 'XAU/USD') return 2;
+            return 5;
+        }
+        function formatPrice(val, symbol = 'XAU/USD') {
+            if (val === null || val === undefined || isNaN(val)) return '--';
+            return Number(val).toFixed(getDecimals(symbol));
+        }
+        function formatInt(val) { return (val !== null && !isNaN(val)) ? Math.round(val).toString() : '--'; }
+
+        function timeAgo(dateStr) {
+            if (!dateStr) return '';
+            try {
+                const d = new Date(dateStr), now = new Date();
+                const diffSec = Math.floor((now - d) / 1000);
+                if (diffSec < 60) return 'الآن';
+                const diffMin = Math.floor(diffSec / 60);
+                if (diffMin < 60) return 'منذ ' + diffMin + ' دقيقة';
+                const diffHr = Math.floor(diffMin / 60);
+                if (diffHr < 24) return 'منذ ' + diffHr + ' ساعة';
+                return 'منذ ' + Math.floor(diffHr / 24) + ' يوم';
+            } catch(e) { return ''; }
+        }
+
+        function getSymbolDescription(symbol) {
+            const map = {
+                'XAU/USD': 'ذهب / دولار', 'EUR/USD': 'يورو / دولار', 'GBP/USD': 'إسترليني / دولار',
+                'USD/JPY': 'دولار / ين', 'AUD/USD': 'دولار أسترالي / دولار', 'USD/CAD': 'دولار / كندي',
+                'USD/CHF': 'دولار / فرنك', 'NZD/USD': 'دولار نيوزيلندي / دولار',
+                'EUR/GBP': 'يورو / إسترليني', 'GBP/JPY': 'إسترليني / ين'
+            };
+            return map[symbol] || symbol;
+        }
+
+        async function fetchWithRetry(urlFn, options = {}, retries = 1, delayMs = 2000) {
+            for (let attempt = 0; attempt <= retries; attempt++) {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), options.timeout || 15000);
+                try {
+                    const resp = await fetch(urlFn(), { ...options, signal: controller.signal });
+                    clearTimeout(timeout);
+                    if (resp.status === 429 && attempt < retries) {
+                        const retryAfter = resp.headers.get('Retry-After');
+                        const wait = retryAfter ? parseInt(retryAfter)*1000 : delayMs * (attempt+1);
+                        await new Promise(r => setTimeout(r, wait));
+                        continue;
+                    }
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    return resp;
+                } catch (err) {
+                    clearTimeout(timeout);
+                    if (attempt === retries) throw err;
+                    if (err.name === 'AbortError') throw new Error('انتهت مهلة الطلب');
+                    await new Promise(r => setTimeout(r, delayMs));
+                }
+            }
+        }
+
+        function getTwelveDataUrl(symbol) {
+            return `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${INTERVAL}&outputsize=${CANDLE_COUNT}&apikey=${TWELVE_DATA_KEY}`;
+        }
+
+        async function fetchCandlesDirect(symbol) {
+            const resp = await fetchWithRetry(() => getTwelveDataUrl(symbol), {}, 1);
+            const data = await resp.json();
+            if (data.status === 'error' || data.code) throw new Error(data.message || 'خطأ Twelve Data');
+            if (!data.values || data.values.length === 0) throw new Error('لا توجد بيانات');
+            return data.values;
+        }
+
+        async function fetchCandlesViaProxy(symbol, proxyBase) {
+            const target = getTwelveDataUrl(symbol);
+            const needsEncoding = proxyBase.includes('?') || proxyBase.includes('url=');
+            const fullUrl = needsEncoding ? proxyBase + encodeURIComponent(target) : proxyBase + target;
+            const resp = await fetchWithRetry(() => fullUrl, { timeout: 20000 }, 1, 3000);
+            const data = await resp.json();
+            if (data.status === 'error' || data.code) throw new Error(data.message || 'خطأ الوكيل');
+            if (!data.values || data.values.length === 0) throw new Error('الوكيل أرجع بيانات فارغة');
+            return data.values;
+        }
+
+        async function fetchAllCandles(symbol) {
+            try {
+                state.dataSource = 'direct';
+                return await fetchCandlesDirect(symbol);
+            } catch (e) {
+                console.warn('فشل الجلب المباشر:', e.message);
+            }
+            const proxies = [];
+            if (CUSTOM_PROXY) proxies.push(CUSTOM_PROXY);
+            proxies.push('https://corsproxy.io/?');
+            for (const proxy of proxies) {
+                try {
+                    state.dataSource = 'proxy';
+                    return await fetchCandlesViaProxy(symbol, proxy);
+                } catch (e) {
+                    console.warn('فشل الوكيل:', proxy, e.message);
+                }
+            }
+            throw new Error('فشلت جميع محاولات جلب البيانات. تأكد من اتصالك أو جرب وكيلاً مخصصاً.');
+        }
+
+        function parseCandles(raw) {
+            const candles = [];
+            for (let i = raw.length - 1; i >= 0; i--) {
+                const v = raw[i];
+                const c = { datetime: v.datetime, open: +v.open, high: +v.high, low: +v.low, close: +v.close };
+                if (isNaN(c.close) || isNaN(c.high) || isNaN(c.low) || isNaN(c.open)) continue;
+                candles.push(c);
+            }
+            if (candles.length < Math.max(RSI_PERIOD+1, ATR_PERIOD+1, EMA_SLOW)) {
+                throw new Error(`الشموع غير كافية (${candles.length})`);
+            }
+            return candles;
+        }
+
+        function calculateRSI(candles, period) {
+            if (candles.length < period + 1) return null;
+            const closes = candles.map(c => c.close);
+            const changes = [];
+            for (let i = 1; i < closes.length; i++) changes.push(closes[i] - closes[i-1]);
+            if (changes.length < period) return null;
+            let avgGain = 0, avgLoss = 0;
+            for (let i = 0; i < period; i++) {
+                avgGain += Math.max(0, changes[i]);
+                avgLoss += Math.max(0, -changes[i]);
+            }
+            avgGain /= period; avgLoss /= period;
+            if (avgLoss === 0 && changes.length === period) return 100;
+            let rsi = (changes.length === period) ? (avgLoss === 0 ? 100 : 100 - 100/(1 + avgGain/avgLoss)) : null;
+            for (let i = period; i < changes.length; i++) {
+                const gain = Math.max(0, changes[i]), loss = Math.max(0, -changes[i]);
+                avgGain = (avgGain*(period-1) + gain)/period;
+                avgLoss = (avgLoss*(period-1) + loss)/period;
+                rsi = avgLoss === 0 ? 100 : 100 - 100/(1 + avgGain/avgLoss);
+            }
+            return rsi;
+        }
+
+        function calculateEMA(candles, period) {
+            if (candles.length < period) return null;
+            const closes = candles.map(c => c.close);
+            const k = 2/(period+1);
+            let ema = closes.slice(0, period).reduce((a,b)=>a+b,0)/period;
+            for (let i = period; i < closes.length; i++) ema = closes[i]*k + ema*(1-k);
+            return ema;
+        }
+
+        function calculateATR(candles, period) {
+            if (candles.length < period + 1) return null;
+            const tr = [];
+            for (let i = 1; i < candles.length; i++) {
+                tr.push(Math.max(
+                    candles[i].high - candles[i].low,
+                    Math.abs(candles[i].high - candles[i-1].close),
+                    Math.abs(candles[i].low - candles[i-1].close)
+                ));
+            }
+            let atr = tr.slice(0, period).reduce((a,b)=>a+b,0)/period;
+            for (let i = period; i < tr.length; i++) atr = (atr*(period-1) + tr[i])/period;
+            return atr;
+        }
+
+        function calculate24hRange(candles) {
+            const subset = candles.slice(-HOURS_24);
+            if (subset.length === 0) return { highest:null, lowest:null, change:null, firstClose:null };
+            let highest = subset[0].high, lowest = subset[0].low;
+            for (let i=1; i<subset.length; i++) {
+                if (subset[i].high > highest) highest = subset[i].high;
+                if (subset[i].low < lowest) lowest = subset[i].low;
+            }
+            return {
+                highest, lowest,
+                change: subset[subset.length-1].close - subset[0].close,
+                firstClose: subset[0].close
+            };
+        }
+
+        function computeAllIndicators(candles) {
+            const range24 = calculate24hRange(candles);
+            return {
+                currentPrice: candles[candles.length-1].close,
+                rsi: calculateRSI(candles, RSI_PERIOD),
+                ema20: calculateEMA(candles, EMA_FAST),
+                ema50: calculateEMA(candles, EMA_SLOW),
+                atr: calculateATR(candles, ATR_PERIOD),
+                highest24h: range24.highest,
+                lowest24h: range24.lowest,
+                priceChange24h: range24.change,
+                firstClose24h: range24.firstClose,
+                lastCandleTime: candles[candles.length-1].datetime
+            };
+        }
+
+        function computeLocalConfidence(ind) {
+            let score = 50; const reasons = [];
+            const { rsi, ema20, ema50, currentPrice: p, highest24h: h, lowest24h: l } = ind;
+            if (rsi !== null) {
+                if (rsi < 30) { score += 18; reasons.push('RSI تشبع بيعي'); }
+                else if (rsi < 40) { score += 8; reasons.push('RSI يميل للتشبع البيعي'); }
+                else if (rsi > 70) { score -= 18; reasons.push('RSI تشبع شرائي'); }
+                else if (rsi > 60) { score -= 8; reasons.push('RSI يميل للتشبع الشرائي'); }
+            }
+            if (ema20 !== null && ema50 !== null) {
+                if (ema20 > ema50) { score += 12; reasons.push('EMA20 > EMA50 (صاعد)'); }
+                else { score -= 12; reasons.push('EMA20 < EMA50 (هابط)'); }
+            }
+            if (p !== null && ema20 !== null && ema50 !== null) {
+                if (p > ema20 && p > ema50) { score += 8; reasons.push('السعر فوق المتوسطات'); }
+                else if (p < ema20 && p < ema50) { score -= 8; reasons.push('السعر تحت المتوسطات'); }
+            }
+            if (p !== null && h !== null && l !== null && h > l) {
+                const rangePct = ((p - l) / (h - l)) * 100;
+                if (rangePct < 20) { score += 6; reasons.push('السعر قرب أدنى 24 ساعة'); }
+                else if (rangePct > 80) { score -= 6; reasons.push('السعر قرب أعلى 24 ساعة'); }
+            }
+            score = Math.max(5, Math.min(95, Math.round(score)));
+            const direction = score >= 60 ? 'buy' : (score <= 40 ? 'sell' : 'neutral');
+            return { score, direction, reasons };
+        }
+
+        function buildAIPrompt(ind, symbol) {
+            return [
+                `Analyze ${symbol}. Return ONLY JSON inside triple backticks json.`,
+                `Price: ${formatPrice(ind.currentPrice, symbol)}`,
+                `RSI: ${formatInt(ind.rsi)}`,
+                `EMA20: ${formatPrice(ind.ema20, symbol)}`,
+                `EMA50: ${formatPrice(ind.ema50, symbol)}`,
+                `ATR: ${formatPrice(ind.atr, symbol)}`,
+                `24h High: ${formatPrice(ind.highest24h, symbol)}`,
+                `24h Low: ${formatPrice(ind.lowest24h, symbol)}`,
+                `Crossover: ${ind.ema20 > ind.ema50 ? 'Bullish' : 'Bearish'}`,
+                `Format: {"recommendation":"buy/sell/neutral","confidence":0-100,"reason":"...","entry_price":...,"stop_loss":...,"take_profit":...}`
+            ].join('\n');
+        }
+
+        function extractJSON(text) {
+            const match = text.match(/```json\s*([\s\S]*?)```/);
+            if (match && match[1]) return match[1].trim();
+            const start = text.indexOf('{'), end = text.lastIndexOf('}');
+            if (start !== -1 && end !== -1 && end > start) return text.substring(start, end+1);
+            return null;
+        }
+
+        async function callGroq(prompt) {
+            const resp = await fetchWithRetry(
+                () => 'https://api.groq.com/openai/v1/chat/completions',
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GROQ_API_KEY}` },
+                    body: JSON.stringify({
+                        model: GROQ_MODEL,
+                        messages: [
+                            { role:'system', content:'JSON only inside ```json' },
+                            { role:'user', content:prompt }
+                        ],
+                        temperature: 0.2, max_tokens: 500
+                    })
+                }, 1, 2000
+            );
+            const data = await resp.json();
+            if (data.choices?.length) return data.choices[0].message.content;
+            throw new Error('استجابة AI فارغة');
+        }
+
+        async function getAIAnalysis(ind, symbol) {
+            const raw = await callGroq(buildAIPrompt(ind, symbol));
+            const jsonStr = extractJSON(raw);
+            if (!jsonStr) throw new Error('لم يتم العثور على JSON في رد AI');
+            let parsed;
+            try {
+                parsed = JSON.parse(jsonStr);
+            } catch(e) {
+                throw new Error('JSON غير صالح من AI: ' + e.message);
+            }
+            if (!parsed.recommendation || parsed.confidence === undefined) throw new Error('حقول ناقصة');
+            parsed.confidence = Math.max(0, Math.min(100, Math.round(+parsed.confidence)));
+            parsed.recommendation = ['buy','sell','neutral'].includes(parsed.recommendation) ? parsed.recommendation : 'neutral';
+            parsed.entry_price = parsed.entry_price ? +parsed.entry_price : ind.currentPrice;
+            parsed.stop_loss = parsed.stop_loss ? +parsed.stop_loss : null;
+            parsed.take_profit = parsed.take_profit ? +parsed.take_profit : null;
+            return parsed;
+        }
+
+        function getFallbackLevels(ind, direction) {
+            const price = ind.currentPrice || 1;
+            let atr = ind.atr;
+            if (!atr || atr <= 0 || isNaN(atr)) {
+                if (ind.highest24h && ind.lowest24h && ind.highest24h > ind.lowest24h) {
+                    atr = (ind.highest24h - ind.lowest24h) * 0.15;
+                } else {
+                    atr = price * 0.008;
+                }
+            }
+            if (!atr || atr <= 0 || isNaN(atr)) atr = price * 0.005;
+            if (direction === 'buy') {
+                const sl = Math.max(0.01, price - atr * 1.5);
+                const tp = price + atr * 2.5;
+                return { entry_price: price, stop_loss: +sl.toFixed(5), take_profit: +tp.toFixed(5) };
+            } else if (direction === 'sell') {
+                const sl = price + atr * 1.5;
+                const tp = Math.max(0.01, price - atr * 2.5);
+                return { entry_price: price, stop_loss: +sl.toFixed(5), take_profit: +tp.toFixed(5) };
+            }
+            return { entry_price: price, stop_loss: null, take_profit: null };
+        }
+
+        // ==================== History Log ====================
+        function loadHistory() {
+            try {
+                const stored = localStorage.getItem('fxai_history');
+                return stored ? JSON.parse(stored) : [];
+            } catch(e) { return []; }
+        }
+
+        function saveHistory(history) {
+            const trimmed = history.slice(-10);
+            localStorage.setItem('fxai_history', JSON.stringify(trimmed));
+        }
+
+        function addAnalysisToHistory(symbol, price, analysis) {
+            const history = loadHistory();
+            history.push({
+                timestamp: new Date().toISOString(),
+                symbol,
+                price: formatPrice(price, symbol),
+                recommendation: analysis.recommendation,
+                confidence: analysis.confidence
+            });
+            saveHistory(history);
+            renderHistory();
+        }
+
+        function clearHistory() {
+            localStorage.removeItem('fxai_history');
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const history = loadHistory();
+            const list = getEl('historyList');
+            if (!list) return;
+            if (history.length === 0) {
+                list.innerHTML = '<li style="justify-content:center; color:var(--text-secondary);">لا توجد تحليلات سابقة</li>';
+                return;
+            }
+            const items = history.slice().reverse().map(item => {
+                const recClass = item.recommendation;
+                const recText = { buy: 'شراء', sell: 'بيع', neutral: 'محايد' }[recClass] || recClass;
+                const time = timeAgo(item.timestamp);
+                return `<li>
+                    <span>${item.symbol} · ${item.price}</span>
+                    <span class="history-rec ${recClass}">${recText} (${item.confidence}%)</span>
+                    <span style="color:var(--text-secondary);">${time}</span>
+                </li>`;
+            }).join('');
+            list.innerHTML = items;
+        }
+
+        getEl('clearHistoryBtn').addEventListener('click', () => {
+            if (confirm('هل أنت متأكد من مسح سجل التحليلات؟')) clearHistory();
+        });
+
+        renderHistory();
+
+        // ==================== UI ====================
+        window.resetUI = function() { // جعلها عامة للزر الإضافي
+            safeSetText('currentPrice', '--');
+            safeSetText('rsiValue', '--'); safeSetText('ema20Value', '--'); safeSetText('ema50Value', '--');
+            safeSetText('low24Label', '--'); safeSetText('high24Label', '--');
+            safeSetText('rangeSubtext', '');
+            safeSetStyle('rangeFill', 'width', '50%'); safeSetStyle('rangeDot', 'right', '50%');
+            safeSetText('confNumber', '0%');
+            const circle = getEl('confCircle');
+            if (circle) { circle.setAttribute('stroke-dashoffset', '263.89'); circle.setAttribute('stroke', '#8b949e'); }
+            safeSetText('confLabel', 'في انتظار التحليل');
+            const recBox = getEl('recBox'); if (recBox) recBox.className = 'recommendation-box neutral';
+            safeSetText('recText', 'اضغط على الزر لبدء التحليل');
+            safeHide('recDetails'); safeHide('reasonText');
+            safeSetText('dataAgeLabel', 'جاري التحميل...');
+            safeSetText('priceChangeContainer', '');
+        };
+
+        function resetUI() { window.resetUI(); }
+
+        function updateUI(ind, symbol, analysis = null) {
+            safeSetText('priceSymbolLabel', `${symbol} · ${getSymbolDescription(symbol)}`);
+            safeSetText('currentPrice', formatPrice(ind.currentPrice, symbol));
+            const change = ind.priceChange24h;
+            const container = getEl('priceChangeContainer');
+            if (container && change !== null && ind.firstClose24h && ind.firstClose24h !== 0) {
+                const pct = (change / ind.firstClose24h) * 100;
+                const sign = change >= 0 ? '+' : '';
+                const cls = change >= 0 ? 'up' : 'down';
+                container.innerHTML = `<span class="price-change ${cls}">${change>=0?'▲':'▼'} ${sign}${formatPrice(change, symbol)} (${sign}${pct.toFixed(2)}%)</span>`;
+            } else if (container) container.innerHTML = '';
+            safeSetText('priceTimestamp', ind.lastCandleTime ? 'آخر شمعة: '+ind.lastCandleTime : '');
+
+            safeSetText('rsiValue', ind.rsi !== null ? formatInt(ind.rsi) : '--');
+            const rsiEl = getEl('rsiValue');
+            if (rsiEl) rsiEl.className = 'indicator-value ' + (ind.rsi < 30 ? 'rsi-oversold' : ind.rsi > 70 ? 'rsi-overbought' : 'rsi-neutral');
+            safeSetText('ema20Value', ind.ema20 !== null ? formatPrice(ind.ema20, symbol) : '--');
+            safeSetText('ema50Value', ind.ema50 !== null ? formatPrice(ind.ema50, symbol) : '--');
+
+            safeSetText('low24Label', formatPrice(ind.lowest24h, symbol));
+            safeSetText('high24Label', formatPrice(ind.highest24h, symbol));
+            if (ind.currentPrice !== null && ind.lowest24h !== null && ind.highest24h !== null && ind.highest24h > ind.lowest24h) {
+                const pct = ((ind.currentPrice - ind.lowest24h) / (ind.highest24h - ind.lowest24h)) * 100;
+                safeSetStyle('rangeFill', 'width', pct.toFixed(1)+'%');
+                safeSetStyle('rangeDot', 'right', pct.toFixed(1)+'%');
+                safeSetText('rangeSubtext', `السعر عند ${pct.toFixed(1)}% من النطاق`);
+            } else {
+                safeSetStyle('rangeFill', 'width', '50%');
+                safeSetStyle('rangeDot', 'right', '50%');
+                safeSetText('rangeSubtext', '');
+            }
+
+            if (analysis) {
+                updateConfidence(analysis.confidence);
+                const recBox = getEl('recBox');
+                if (recBox) recBox.className = 'recommendation-box ' + analysis.recommendation;
+                const map = { buy:'📈 شراء', sell:'📉 بيع', neutral:'⚖️ محايد' };
+                safeSetText('recText', map[analysis.recommendation] || '');
+                const hasLevels = analysis.entry_price || analysis.stop_loss || analysis.take_profit;
+                if (hasLevels) { safeShow('recDetails'); } else { safeHide('recDetails'); }
+                safeSetText('recEntry', analysis.entry_price ? formatPrice(analysis.entry_price, symbol) : '--');
+                safeSetText('recSL', analysis.stop_loss ? formatPrice(analysis.stop_loss, symbol) : '--');
+                safeSetText('recTP', analysis.take_profit ? formatPrice(analysis.take_profit, symbol) : '--');
+                if (analysis.reason) { safeShow('reasonText'); safeSetText('reasonText', analysis.reason); }
+                else safeHide('reasonText');
+            } else {
+                updateConfidence(0);
+            }
+            safeSetText('dataAgeLabel', state.lastUpdateTime ? 'آخر تحديث: '+timeAgo(state.lastUpdateTime) : 'جاري التحميل...');
+        }
+
+        function updateConfidence(score) {
+            const s = Math.round(score);
+            safeSetText('confNumber', s+'%');
+            const circle = getEl('confCircle');
+            if (circle) {
+                const circ = 263.89;
+                circle.setAttribute('stroke-dashoffset', circ - (s/100)*circ);
+                let color = '#8b949e';
+                if (s >= 65) color = '#00e676'; else if (s >= 45) color = '#f0c040'; else color = '#ff5252';
+                circle.setAttribute('stroke', color);
+            }
+            let label = s >= 75 ? 'ثقة عالية' : s >= 60 ? 'ثقة جيدة' : s >= 40 ? 'ثقة متوسطة' : s >= 20 ? 'ثقة منخفضة' : 'ثقة ضعيفة';
+            safeSetText('confLabel', label);
+        }
+
+        function updateStatusMessage(type, text) {
+            const el = getEl('statusMsg'); if (el) { el.className = 'status-msg ' + type; el.textContent = text; }
+        }
+
+        function setLoading(loading) {
+            state.isLoading = loading;
+            const btn = getEl('analyzeBtn'); if (btn) btn.disabled = loading;
+            const icon = getEl('btnIcon'), text = getEl('btnText');
+            if (loading) {
+                if (icon) icon.innerHTML = '<span class="btn-spinner"></span>';
+                if (text) text.textContent = 'جاري التحليل...';
+            } else {
+                if (icon) icon.textContent = '⚡';
+                if (text) text.textContent = 'تشغيل التحليل الشامل';
+            }
+        }
+
+        function stopAutoRefresh() {
+            if (autoRefreshInterval) { clearInterval(autoRefreshInterval); autoRefreshInterval = null; }
+            refreshCountdownRunning = false;
+            const container = getEl('autoRefreshContainer');
+            if (container) container.style.display = 'none';
+        }
+
+        function startAutoRefresh() {
+            stopAutoRefresh();
+            if (!autoRefreshEnabled) return;
+            refreshCountdownRunning = true;
+            const container = getEl('autoRefreshContainer');
+            if (container) container.style.display = '';
+            let remaining = AUTO_REFRESH_MINUTES * 60;
+
+            const tick = () => {
+                if (!refreshCountdownRunning) return;
+                const mins = Math.floor(remaining / 60);
+                const secs = remaining % 60;
+                safeSetText('countdownLabel', `التحديث التلقائي بعد: ${mins}:${secs.toString().padStart(2,'0')}`);
+                if (remaining <= 0) {
+                    stopAutoRefresh();
+                    if (autoRefreshEnabled && TWELVE_DATA_KEY && GROQ_API_KEY && !state.isLoading) {
+                        runFullAnalysis().finally(() => {
+                            if (autoRefreshEnabled) startAutoRefresh();
+                        });
+                    } else if (autoRefreshEnabled) {
+     
